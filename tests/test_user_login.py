@@ -1,24 +1,21 @@
 import allure
 
 from api.user_client import UserClient
-from helpers.user_factory import build_new_user_payload
-from helpers.cleanup import safe_delete_user
 
 
 @allure.epic("Stellar Burgers API")
 @allure.feature("Логин пользователя")
 class TestUserLogin:
-    @allure.title("Можно залогиниться под существующим пользователем: 200 и есть accessToken/refreshToken")
-    def test_login_existing_user_success(self, base_url):
+    @allure.title("Можно залогиниться под существующим пользователем: 200 и есть токены")
+    def test_login_existing_user_success(self, base_url, registered_user):
         client = UserClient(base_url)
-        payload = build_new_user_payload()
 
-        reg = client.register(payload)
-        assert reg.status_code == 200
-        access = reg.json().get("accessToken")
-
-        login_payload = {"email": payload["email"], "password": payload["password"]}
-        resp = client.login(login_payload)
+        resp = client.login(
+            {
+                "email": registered_user["email"],
+                "password": registered_user["password"],
+            }
+        )
 
         assert resp.status_code == 200
         body = resp.json()
@@ -26,9 +23,7 @@ class TestUserLogin:
         assert "accessToken" in body
         assert "refreshToken" in body
 
-        safe_delete_user(client, access)
-
-    @allure.title("Логин с неверным email/password: 401 и email or password are incorrect")
+    @allure.title("Логин с неверным email/паролем: 401 и email or password are incorrect")
     def test_login_wrong_credentials_returns_error(self, base_url):
         client = UserClient(base_url)
 

@@ -1,11 +1,7 @@
 import allure
 import pytest
 
-from api.user_client import UserClient
 from api.orders_client import OrdersClient
-from api.ingredients_client import IngredientsClient
-from helpers.user_factory import build_new_user_payload
-from helpers.cleanup import safe_delete_user
 from data.constants import INVALID_INGREDIENT_ID
 
 
@@ -13,39 +9,32 @@ from data.constants import INVALID_INGREDIENT_ID
 @allure.feature("Создание заказа")
 class TestOrders:
     @allure.title("Создание заказа с авторизацией: 200 и success=true")
-    def test_create_order_with_auth_success(self, base_url):
-        user_client = UserClient(base_url)
+    def test_create_order_with_auth_success(self, base_url, registered_user, ingredient_ids):
         orders_client = OrdersClient(base_url)
-        ingredients_client = IngredientsClient(base_url)
 
-        user_payload = build_new_user_payload()
-        reg = user_client.register(user_payload)
-        assert reg.status_code == 200
-        access = reg.json()["accessToken"]
+        from api.user_client import UserClient
+        user_client = UserClient(base_url)
+        login_resp = user_client.login(
+            {
+                "email": registered_user["email"],
+                "password": registered_user["password"],
+            }
+        )
+        assert login_resp.status_code == 200
+        access_token = login_resp.json()["accessToken"]
 
-        ing = ingredients_client.get_ingredients()
-        assert ing.status_code == 200
-        ing_ids = [item["_id"] for item in ing.json()["data"][:2]]
-
-        resp = orders_client.create_order(ing_ids, access_token=access)
+        resp = orders_client.create_order(ingredient_ids[:2], access_token=access_token)
 
         assert resp.status_code == 200
         body = resp.json()
         assert body.get("success") is True
         assert "order" in body and "number" in body["order"]
 
-        safe_delete_user(user_client, access)
-
-    @allure.title("Создание заказа без авторизации: 200 и success=true (доступно гостю)")
-    def test_create_order_without_auth_success(self, base_url):
+    @allure.title("Создание заказа без авторизации: 200 и success=true")
+    def test_create_order_without_auth_success(self, base_url, ingredient_ids):
         orders_client = OrdersClient(base_url)
-        ingredients_client = IngredientsClient(base_url)
 
-        ing = ingredients_client.get_ingredients()
-        assert ing.status_code == 200
-        ing_ids = [item["_id"] for item in ing.json()["data"][:2]]
-
-        resp = orders_client.create_order(ing_ids, access_token=None)
+        resp = orders_client.create_order(ingredient_ids[:2], access_token=None)
 
         assert resp.status_code == 200
         body = resp.json()
@@ -63,7 +52,7 @@ class TestOrders:
         assert body.get("success") is False
         assert body.get("message") == "Ingredient ids must be provided"
 
-    @allure.title("Создание заказа с невалидным id ингредиента: возвращается ошибка (4xx/5xx)")
+    @allure.title("Создание заказа с невалидным id ингредиента: возвращается ошибка")
     def test_create_order_with_invalid_ingredient_returns_error(self, base_url):
         orders_client = OrdersClient(base_url)
 
@@ -73,17 +62,12 @@ class TestOrders:
         body = resp.json()
         assert body.get("success") is False
 
-    @allure.title("Создание заказа с ингредиентами: параметризация (1 ингредиент / 2 ингредиента)")
+    @allure.title("Создание заказа с ингредиентами: параметризация по количеству ингредиентов")
     @pytest.mark.parametrize("count", [1, 2])
-    def test_create_order_with_ingredients_parametrized(self, base_url, count):
+    def test_create_order_with_ingredients_parametrized(self, base_url, ingredient_ids, count):
         orders_client = OrdersClient(base_url)
-        ingredients_client = IngredientsClient(base_url)
 
-        ing = ingredients_client.get_ingredients()
-        assert ing.status_code == 200
-        ing_ids = [item["_id"] for item in ing.json()["data"][:count]]
-
-        resp = orders_client.create_order(ing_ids)
+        resp = orders_client.create_order(ingredient_ids[:count])
 
         assert resp.status_code == 200
         body = resp.json()
