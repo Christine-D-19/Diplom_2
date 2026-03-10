@@ -26,7 +26,7 @@ class TestUserCreate:
 
         cleanup_users(access_token=body.get("accessToken"))
 
-    @allure.title("Нельзя создать пользователя, который уже зарегистрирован: 403 и User already exists")
+    @allure.title("Нельзя создать пользователя, который уже зарегистрирован")
     def test_register_existing_user_returns_error(self, base_url, registered_user):
         client = UserClient(base_url)
 
@@ -37,7 +37,7 @@ class TestUserCreate:
         assert body.get("success") is False
         assert body.get("message") == "User already exists"
 
-    @allure.title("Нельзя создать пользователя без обязательного поля: 403 и required fields")
+    @allure.title("Нельзя создать пользователя без обязательного поля")
     @pytest.mark.parametrize("missing_field, bad_payload", USER_MISSING_FIELD_CASES)
     def test_register_missing_required_field_returns_error(
         self,
@@ -52,7 +52,10 @@ class TestUserCreate:
         payload.update(bad_payload)
         payload.pop(missing_field, None)
 
-        cleanup_users(email=payload.get("email"), password=payload.get("password"))
+        cleanup_users(
+            email=payload.get("email"),
+            password=payload.get("password"),
+        )
 
         resp = client.register(payload)
 
